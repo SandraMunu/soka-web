@@ -62,6 +62,8 @@ export default async function handler(req, res) {
         target: b.target ? {
           selector: clip(b.target.selector, 1000),
           label: clip(b.target.label, 300),
+          x: Number.isFinite(b.target.x) ? Math.min(1, Math.max(0, b.target.x)) : 0.5,
+          y: Number.isFinite(b.target.y) ? Math.min(1, Math.max(0, b.target.y)) : 0.5,
         } : null,
         viewport: clip(b.viewport, 40), ua: clip(req.headers['user-agent'], 300),
       };
