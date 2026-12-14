@@ -4540,7 +4540,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       (omKids(n) || '<p class="muted orgm-last">' + esc(n.name) + " es el último nivel del organigrama.</p>");
   }
   function omBar(n) {
-    var det = STATE.org.mobDet, path = pathOf(n).filter(inScope), up = det ? n : path.length > 1 ? path[path.length - 2] : null;
+    var det = STATE.org.mobDet && kidCount(n) > 0, path = pathOf(n).filter(inScope), up = det ? n : path.length > 1 ? path[path.length - 2] : null;
     var crumbs = path.map(function (p, i) { return i === path.length - 1 && !det ? '<span aria-current="location">' + esc(p.name) + "</span>" : '<button type="button" data-om-go="' + p.id + '">' + esc(p.name) + "</button>"; });
     if (det) crumbs.push('<span aria-current="location">Detalle</span>');
     return (up ? '<button type="button" class="iconbtn orgm-back" data-om-go="' + up.id + '" aria-label="Volver a ' + esc(up.name) + '">' + ICO.back + "</button>" : '<span class="orgm-back" aria-hidden="true"></span>') +
@@ -4592,7 +4592,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       if (b) {
         var id = b.getAttribute("data-om-go"), inM = !!b.closest("#orgM"), cur = ORG_INDEX[O.sel];
         var up = inM && cur && (O.mobDet || pathOf(cur).indexOf(ORG_INDEX[id]) >= 0);
-        O.mobDet = false; open(id, inM ? null : b, up ? "back" : "fwd"); return;
+        O.mobDet = !kidCount(ORG_INDEX[id]); open(id, inM ? null : b, up ? "back" : "fwd"); return;
       }
       if (e.target.closest("[data-om-det]")) { O.mobDet = true; paint("fwd"); return; }
       if (e.target.closest("[data-om-close]")) { close(); return; }
