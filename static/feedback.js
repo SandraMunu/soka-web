@@ -6,6 +6,7 @@
   var NAME_KEY = 'sgfb_name';
   var SEEN_KEY = 'sgfb_seen';
   var items = [];
+  var TOUCH = window.matchMedia && matchMedia('(pointer:coarse)').matches;
   var mode = 'idle';
   var openId = null;
   var draft = null;
@@ -149,17 +150,20 @@
     '.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1d6b35;color:#fff;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:all .25s;pointer-events:none}' +
     '.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}' +
     '@media (max-width:760px){.bar{left:12px;bottom:86px}.hint,.drawer{left:12px;bottom:146px}.see .lbl{display:none}.banner{top:8px;font-size:13px}.banner span{white-space:normal}.add{padding:11px 16px;font-size:14px}}' +
-    '@media (pointer:coarse){.kb{display:none}}' +
+    '@media (pointer:coarse){.kb{display:none}input,textarea{font-size:16px}}' +
+    '@media (max-width:760px){.pop{left:0!important;right:0;top:auto!important;bottom:0;width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:72vh;box-shadow:0 -10px 40px rgba(0,0,0,.3);padding-bottom:env(safe-area-inset-bottom)}' +
+    '.drawer{left:0;right:0;bottom:0;width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:80vh;padding-bottom:env(safe-area-inset-bottom)}' +
+    '.btn{padding:11px 18px}.x{font-size:28px;padding:0 6px}.ph,.pb,.pf{padding-left:16px;padding-right:16px}}' +
     '</style>' +
     '<div class="hl" id="hl"></div>' +
     '<div class="bar"><button class="add" id="add">💬 Comentar</button>' +
     '<button class="see" id="see" title="Ver todos los comentarios"><span class="lbl">Comentarios</span> <span class="n" id="count">0</span></button></div>' +
     '<div id="pins"></div>' +
-    '<div class="banner" id="banner"><span>👆 Haz clic donde quieras comentar</span>' +
+    '<div class="banner" id="banner"><span>👆 ' + (TOUCH ? 'Toca' : 'Haz clic') + ' donde quieras comentar</span>' +
     '<button class="bgen" id="general">Comentario general</button><button class="bcan" id="cancel">Cancelar</button></div>' +
     '<div class="pop" id="pop" role="dialog"></div>' +
     '<div class="drawer" id="drawer" role="dialog" aria-label="Comentarios"></div>' +
-    '<div class="hint" id="hint"><b>👋 ¿Algo que comentar?</b>Pulsa «Comentar» y luego haz clic en cualquier parte de la web. Tu comentario quedará pegado justo ahí.<div class="ok"><button class="btn pri" id="hintOk">Entendido</button></div></div>' +
+    '<div class="hint" id="hint"><b>👋 ¿Algo que comentar?</b>Pulsa «Comentar» y luego ' + (TOUCH ? 'toca' : 'haz clic en') + ' cualquier parte de la web. Tu comentario quedará pegado justo ahí.<div class="ok"><button class="btn pri" id="hintOk">Entendido</button></div></div>' +
     '<div class="toast" id="toast"></div>';
   document.body.appendChild(host);
 
@@ -204,6 +208,7 @@
   function schedule() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; drawPins(); placePop(); }); }
   addEventListener('scroll', schedule, true);
   addEventListener('resize', schedule);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', schedule); visualViewport.addEventListener('scroll', schedule); }
   setInterval(schedule, 700);
 
   $('pins').addEventListener('click', function (e) {
@@ -214,6 +219,13 @@
   var popAnchor = null;
   function placePop() {
     var pop = $('pop'); if (!pop.classList.contains('on') || !popAnchor) return;
+    if (innerWidth <= 760) {
+      var vv = window.visualViewport, kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+      pop.style.bottom = kb + 'px';
+      if (vv) pop.style.maxHeight = Math.round(vv.height * 0.9) + 'px';
+      return;
+    }
+    pop.style.bottom = ''; pop.style.maxHeight = '';
     var a = popAnchor(); if (!a) return;
     var w = pop.offsetWidth, h = pop.offsetHeight;
     if (a.dock) { var br = $('add').getBoundingClientRect(); pop.style.left = Math.max(12, br.left) + 'px'; pop.style.top = Math.max(12, br.top - h - 12) + 'px'; return; }
@@ -266,7 +278,7 @@
       (myName() ? '' : '<input id="rName" placeholder="Tu nombre" maxlength="80">') +
       '<textarea id="rText" placeholder="Responder…" maxlength="5000" style="min-height:44px"></textarea>' +
       '<div class="err" id="rErr"></div>' +
-      '<div class="row"><button class="btn pri" data-a="reply">Responder</button></div></div>';
+      '<div class="row" style="justify-content:flex-end"><button class="btn pri" data-a="reply">Responder</button></div></div>';
   }
   function openThread(id) {
     var c = items.filter(function (x) { return x.id === id; })[0]; if (!c) return;
@@ -354,11 +366,32 @@
     hl.style.left = r.left - 2 + 'px'; hl.style.top = r.top - 2 + 'px';
     hl.style.width = r.width + 4 + 'px'; hl.style.height = r.height + 4 + 'px';
   }
-  function swallow(e) { if (!insideUI(e)) { e.preventDefault(); e.stopPropagation(); } }
+  var down = null, placedAt = 0;
+  function swallow(e) {
+    if (insideUI(e)) return;
+    if (e.type === 'pointerdown') down = { x: e.clientX, y: e.clientY, t: e.pointerType };
+    if (e.pointerType !== 'touch' && e.type !== 'touchstart') e.preventDefault();
+    e.stopPropagation();
+  }
+  function onUp(e) {
+    if (insideUI(e) || e.pointerType === 'mouse' || !down) return;
+    var moved = Math.abs(e.clientX - down.x) > 10 || Math.abs(e.clientY - down.y) > 10; down = null;
+    if (moved) return;                       /* era un desplazamiento, no un toque */
+    e.preventDefault(); e.stopPropagation();
+    placeAt(document.elementFromPoint(e.clientX, e.clientY) || e.target, e.clientX, e.clientY);
+  }
   function onPlace(e) {
     if (insideUI(e)) return;
+    var ghost = Date.now() - placedAt < 800;  /* el toque ya lo colocó: este clic sobra */
+    if (mode !== 'placing' && !ghost) return;
     e.preventDefault(); e.stopPropagation();
-    var el = e.target, r = el.getBoundingClientRect();
+    if (!ghost) placeAt(e.target, e.clientX, e.clientY);
+  }
+  function placeAt(el, cx, cy) {
+    if (mode !== 'placing') return;
+    placedAt = Date.now();
+    var e = { clientX: cx, clientY: cy };
+    var r = el.getBoundingClientRect();
     var target = {
       selector: cssPath(el), label: labelOf(el),
       x: r.width ? Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) : 0.5,
@@ -377,6 +410,7 @@
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('pointerdown', swallow, true);
     document.addEventListener('mousedown', swallow, true);
+    document.addEventListener('pointerup', onUp, true);
     document.addEventListener('click', onPlace, true);
     document.addEventListener('keydown', onKey, true);
   }
@@ -388,7 +422,8 @@
     document.removeEventListener('mousemove', onMove, true);
     document.removeEventListener('pointerdown', swallow, true);
     document.removeEventListener('mousedown', swallow, true);
-    document.removeEventListener('click', onPlace, true);
+    document.removeEventListener('pointerup', onUp, true);
+    setTimeout(function () { if (mode !== 'placing') document.removeEventListener('click', onPlace, true); }, 400);
     document.removeEventListener('keydown', onKey, true);
   }
   $('add').onclick = function () { if (mode === 'placing') stopPlacing(); else startPlacing(); };
