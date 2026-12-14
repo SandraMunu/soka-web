@@ -266,8 +266,7 @@
       (myName() ? '' : '<input id="rName" placeholder="Tu nombre" maxlength="80">') +
       '<textarea id="rText" placeholder="Responder…" maxlength="5000" style="min-height:44px"></textarea>' +
       '<div class="err" id="rErr"></div>' +
-      '<div class="row"><button class="btn ' + (ok ? 'ghost' : 'okb') + '" data-a="toggle">' + (ok ? '↺ Reabrir' : '✓ Marcar resuelto') + '</button>' +
-      '<button class="btn pri" data-a="reply">Responder</button></div></div>';
+      '<div class="row"><button class="btn pri" data-a="reply">Responder</button></div></div>';
   }
   function openThread(id) {
     var c = items.filter(function (x) { return x.id === id; })[0]; if (!c) return;
@@ -322,16 +321,6 @@
       api('POST', { type: 'reply', ref: c.id, name: name, text: t })
         .then(load).then(function () { openThread(c.id); toast('Respuesta enviada'); })
         .catch(function (er) { $('rErr').textContent = 'No se pudo enviar: ' + er.message; b.disabled = false; });
-    }
-    if (a === 'toggle') {
-      var nm = takeName('rName', 'rErr'); if (!nm) return;
-      var resolving = c.status !== 'resuelto';
-      b.disabled = true;
-      api('POST', { type: 'status', ref: c.id, name: nm, status: resolving ? 'resuelto' : 'abierto' })
-        .then(load).then(function () {
-          if (resolving) { closePop(); toast('✓ Marcado como resuelto'); } else { openThread(c.id); }
-        })
-        .catch(function (er) { $('rErr').textContent = 'No se pudo guardar: ' + er.message; b.disabled = false; });
     }
   });
   $('pop').addEventListener('keydown', function (e) {

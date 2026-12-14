@@ -1,10 +1,18 @@
 // Comentarios del cliente: cada acción se guarda como un archivo JSON inmutable
 // en un almacén Blob privado (fb/<fecha>-<id>.json). GET devuelve todo agrupado.
 import { put, list, get } from '@vercel/blob';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 const PREFIX = 'fb/';
 const clip = (v, n) => String(v ?? '').slice(0, n);
+
+// Solo el equipo (con la clave ADMIN_KEY) puede cambiar el estado de un comentario.
+function isAdmin(req) {
+  const want = process.env.ADMIN_KEY || '';
+  const got = String(req.headers['x-admin-key'] || '');
+  if (!want || got.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
 
 async function readAll() {
   const blobs = [];
@@ -45,6 +53,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
+      if (req.query && req.query.check === 'admin') {
+        return res.status(isAdmin(req) ? 200 : 403).json({ admin: isAdmin(req) });
+      }
       return res.status(200).json({ items: await readAll() });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
@@ -72,6 +83,7 @@ export default async function handler(req, res) {
       if (!text || !b.ref) return res.status(400).json({ error: 'Respuesta incompleta' });
       ev = { type: 'reply', id: randomUUID(), ref: clip(b.ref, 64), ts, name, text };
     } else if (b.type === 'status') {
+      if (!isAdmin(req)) return res.status(403).json({ error: 'Solo el equipo puede marcar comentarios como resueltos' });
       if (!['abierto', 'resuelto'].includes(b.status) || !b.ref) return res.status(400).json({ error: 'Estado no válido' });
       ev = { type: 'status', id: randomUUID(), ref: clip(b.ref, 64), ts, name, status: b.status };
     } else {

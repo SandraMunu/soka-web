@@ -97,8 +97,15 @@ document.getElementById('reload').onclick=load;
 document.getElementById('rows').addEventListener('click',function(e){
   var b=e.target.closest('button[data-id]');if(!b)return;
   var c=items.filter(function(x){return x.id===b.dataset.id})[0];
+  var key=localStorage.getItem('sgfb_admin')||prompt('Clave de administración (solo para el equipo):');if(!key)return;
   var name=localStorage.getItem('sgfb_name')||prompt('Tu nombre:');if(!name)return;localStorage.setItem('sgfb_name',name);
-  fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'status',ref:c.id,name:name,status:c.status==='resuelto'?'abierto':'resuelto'})}).then(load);
+  b.disabled=true;
+  fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({type:'status',ref:c.id,name:name,status:c.status==='resuelto'?'abierto':'resuelto'})})
+    .then(function(r){
+      if(r.status===403){localStorage.removeItem('sgfb_admin');alert('Clave de administración incorrecta.');b.disabled=false;return;}
+      if(!r.ok){alert('No se pudo guardar. Inténtalo de nuevo.');b.disabled=false;return;}
+      localStorage.setItem('sgfb_admin',key);return load();
+    });
 });
 document.getElementById('csv').onclick=function(){
   var rows=[['Fecha','Persona','Pantalla','Ruta','Elemento señalado','Comentario','Respuestas','Estado']];
