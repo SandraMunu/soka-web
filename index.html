@@ -352,6 +352,12 @@ body.agent-open .main { margin-right: 420px; }
 .fsel select, .field input, .field select, .field textarea { font: inherit; font-size: 14px; color: var(--tinta); height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--control); background: var(--blanco); width: 100%; }
 .fsel select:focus-visible, .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: 2px solid var(--granate); outline-offset: 1px; border-color: var(--granate); }
 .field textarea { height: auto; padding: 10px 12px; resize: vertical; }
+/* Fechas: en iPhone el control nativo ignora el ancho, centra el texto y se sale de la tarjeta */
+.field input[type="date"], .field input[type="month"], .field input[type="time"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; line-height: 42px; padding-right: 42px; position: relative; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232b2023' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 16px 16px; background-position: right 14px center; }
+.field input[type="date"]::-webkit-date-and-time-value, .field input[type="month"]::-webkit-date-and-time-value, .field input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 42px; }
+.field input[type="date"]::-webkit-calendar-picker-indicator, .field input[type="month"]::-webkit-calendar-picker-indicator, .field input[type="time"]::-webkit-calendar-picker-indicator { position: absolute; right: 0; top: 0; width: 44px; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.field { min-width: 0; }
+.field select { min-width: 0; max-width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--tinta-suave); font-weight: 500; }
 .locked { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; background: var(--rosa); color: var(--granate); font-weight: 600; font-size: 14px; }
 .locked small { color: var(--tinta-suave); font-weight: 400; }
@@ -1166,6 +1172,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
 .tipo-pick .chips { flex-wrap: nowrap; }
 .tipo2 { min-width: 200px; }
 .tipo2 select { min-height: 44px; }
+@media (max-width: 760px) { .tipo2 { flex: 1 1 100%; width: 100%; } }
 .seg-lg label span { min-height: 40px; padding: 0 16px; font-size: 14px; }
 .seg input:disabled + span { opacity: .45; cursor: not-allowed; }
 
