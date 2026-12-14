@@ -32,6 +32,17 @@
   .small{color:#6b7684;font-size:12px}
   .lnk{background:none;color:#1f3a5f;padding:0;font-weight:500;text-decoration:underline;font-size:13px}
   .empty{text-align:center;color:#6b7684;padding:40px}
+  th.ck,td.ck{width:36px;padding-right:0}
+  input[type=checkbox]{min-width:0;width:17px;height:17px;cursor:pointer;accent-color:#1f3a5f;vertical-align:middle}
+  tr.sel td{background:#eef4fb}
+  .bulk{position:sticky;top:0;z-index:5;display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#1f3a5f;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(31,58,95,.25)}
+  .bulk.on{display:flex}
+  .bulk b{margin-right:6px}
+  .bulk button{background:#fff;color:#1f3a5f}
+  .bulk button.ok{background:#e3f4e8;color:#1d6b35}
+  .bulk button.del{background:#fde4e4;color:#a12020}
+  .bulk button.clr{background:none;color:#fff;text-decoration:underline;font-weight:500;margin-left:auto}
+  .bulk button:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -53,13 +64,20 @@
     <button class="ghost" id="reload">↻ Actualizar</button>
     <button id="csv">⬇ Descargar Excel (CSV)</button>
   </div>
+  <div class="bulk" id="bulk">
+    <b id="bCount">0 seleccionados</b>
+    <button class="ok" data-b="resuelto">✓ Marcar como resueltos</button>
+    <button data-b="abierto">↺ Reabrir</button>
+    <button class="del" data-b="delete">🗑 Borrar</button>
+    <button class="clr" data-b="clear">Quitar selección</button>
+  </div>
   <table>
-    <thead><tr><th>Fecha</th><th>Persona</th><th>Pantalla</th><th>Comentario</th><th>Estado</th><th></th></tr></thead>
-    <tbody id="rows"><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody>
+    <thead><tr><th class="ck"><input type="checkbox" id="all" title="Seleccionar todos los visibles"></th><th>Fecha</th><th>Persona</th><th>Pantalla</th><th>Comentario</th><th>Estado</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody>
   </table>
 </div>
 <script>
-var items = [];
+var items = [], selected = new Set();
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fmt(ts){var d=new Date(ts);return d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}
 function sec(c){return c.section||c.route||'—'}
@@ -83,29 +101,67 @@ function render(){
   var v=filtered();
   document.getElementById('rows').innerHTML=v.length?v.map(function(c){
     var ok=c.status==='resuelto';
-    return '<tr><td class="small">'+fmt(c.ts)+'</td><td><b>'+esc(c.name)+'</b></td>'+
+    var on=selected.has(c.id);
+    return '<tr'+(on?' class="sel"':'')+'><td class="ck"><input type="checkbox" data-sel="'+esc(c.id)+'"'+(on?' checked':'')+'></td><td class="small">'+fmt(c.ts)+'</td><td><b>'+esc(c.name)+'</b></td>'+
       '<td>'+esc(sec(c))+'<br><a class="small" href="/'+esc(c.route)+'">abrir pantalla</a>'+(c.target&&c.target.label?'<div class="small">📍 '+esc(c.target.label)+'</div>':'')+'</td>'+
       '<td class="txt">'+esc(c.text)+(c.replies||[]).map(function(r){return'<div class="rp"><b>'+esc(r.name)+'</b> <span class="small">'+fmt(r.ts)+'</span><br>'+esc(r.text)+'</div>'}).join('')+'</td>'+
       '<td><span class="st'+(ok?' ok':'')+'">'+(ok?'Resuelto':'Abierto')+'</span></td>'+
       '<td><button class="lnk" data-id="'+esc(c.id)+'">'+(ok?'Reabrir':'Marcar resuelto')+'</button></td></tr>';
-  }).join(''):'<tr><td colspan="6" class="empty">No hay comentarios con estos filtros.</td></tr>';
+  }).join(''):'<tr><td colspan="7" class="empty">No hay comentarios con estos filtros.</td></tr>';
+  syncBulk(v);
+}
+function syncBulk(v){
+  v=v||filtered();
+  var ids=new Set(items.map(function(c){return c.id}));
+  selected.forEach(function(id){if(!ids.has(id))selected.delete(id)});
+  var n=selected.size, all=document.getElementById('all'), vis=v.filter(function(c){return selected.has(c.id)}).length;
+  all.checked=v.length>0&&vis===v.length; all.indeterminate=vis>0&&vis<v.length;
+  document.getElementById('bCount').textContent=n+(n===1?' seleccionado':' seleccionados');
+  document.getElementById('bulk').classList.toggle('on',n>0);
+}
+function adminPost(body){
+  var key=localStorage.getItem('sgfb_admin')||prompt('Clave de administración (solo para el equipo):');if(!key)return Promise.resolve(false);
+  var name=localStorage.getItem('sgfb_name')||prompt('Tu nombre:');if(!name)return Promise.resolve(false);localStorage.setItem('sgfb_name',name);
+  body.name=name;
+  return fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify(body)})
+    .then(function(r){
+      if(r.status===403){localStorage.removeItem('sgfb_admin');alert('Clave de administración incorrecta.');return false;}
+      if(!r.ok){alert('No se pudo guardar. Inténtalo de nuevo.');return false;}
+      localStorage.setItem('sgfb_admin',key);return true;
+    }).catch(function(){alert('No se pudo conectar. Inténtalo de nuevo.');return false;});
 }
 function load(){return fetch('/api/feedback',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){items=j.items||[];render()})
-  .catch(function(){document.getElementById('rows').innerHTML='<tr><td colspan="6" class="empty">No se pudieron cargar los comentarios.</td></tr>'})}
+  .catch(function(){document.getElementById('rows').innerHTML='<tr><td colspan="7" class="empty">No se pudieron cargar los comentarios.</td></tr>'})}
 ['fStatus','fSection','fText'].forEach(function(id){document.getElementById(id).addEventListener('input',render)});
 document.getElementById('reload').onclick=load;
 document.getElementById('rows').addEventListener('click',function(e){
   var b=e.target.closest('button[data-id]');if(!b)return;
   var c=items.filter(function(x){return x.id===b.dataset.id})[0];
-  var key=localStorage.getItem('sgfb_admin')||prompt('Clave de administración (solo para el equipo):');if(!key)return;
-  var name=localStorage.getItem('sgfb_name')||prompt('Tu nombre:');if(!name)return;localStorage.setItem('sgfb_name',name);
   b.disabled=true;
-  fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({type:'status',ref:c.id,name:name,status:c.status==='resuelto'?'abierto':'resuelto'})})
-    .then(function(r){
-      if(r.status===403){localStorage.removeItem('sgfb_admin');alert('Clave de administración incorrecta.');b.disabled=false;return;}
-      if(!r.ok){alert('No se pudo guardar. Inténtalo de nuevo.');b.disabled=false;return;}
-      localStorage.setItem('sgfb_admin',key);return load();
-    });
+  adminPost({type:'status',ref:c.id,status:c.status==='resuelto'?'abierto':'resuelto'}).then(function(ok){if(ok)return load();b.disabled=false;});
+});
+document.getElementById('rows').addEventListener('change',function(e){
+  var id=e.target.getAttribute('data-sel');if(!id)return;
+  if(e.target.checked)selected.add(id);else selected.delete(id);
+  e.target.closest('tr').classList.toggle('sel',e.target.checked);
+  syncBulk();
+});
+document.getElementById('all').addEventListener('change',function(e){
+  filtered().forEach(function(c){if(e.target.checked)selected.add(c.id);else selected.delete(c.id)});
+  render();
+});
+document.getElementById('bulk').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-b]');if(!b)return;
+  var a=b.getAttribute('data-b'), refs=[...selected], n=refs.length;
+  if(a==='clear'){selected.clear();return render();}
+  if(!n)return;
+  if(a==='delete'&&!confirm('¿Borrar '+n+(n===1?' comentario':' comentarios')+' con sus respuestas? No se puede deshacer.'))return;
+  var btns=document.querySelectorAll('#bulk button');btns.forEach(function(x){x.disabled=true});
+  adminPost({type:'bulk',action:a,refs:refs}).then(function(ok){
+    btns.forEach(function(x){x.disabled=false});
+    if(!ok)return;
+    selected.clear();return load();
+  });
 });
 document.getElementById('csv').onclick=function(){
   var rows=[['Fecha','Persona','Pantalla','Ruta','Elemento señalado','Comentario','Respuestas','Estado']];

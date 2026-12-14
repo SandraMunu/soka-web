@@ -1,6 +1,6 @@
 // Comentarios del cliente: cada acción se guarda como un archivo JSON inmutable
 // en un almacén Blob privado (fb/<fecha>-<id>.json). GET devuelve todo agrupado.
-import { put, list, get } from '@vercel/blob';
+import { put, list, get, del } from '@vercel/blob';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 const PREFIX = 'fb/';
@@ -14,7 +14,7 @@ function isAdmin(req) {
   return timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
-async function readAll() {
+async function readEvents() {
   const blobs = [];
   let cursor;
   do {
@@ -29,17 +29,25 @@ async function readAll() {
       try {
         const r = await get(b.pathname, { access: 'private', useCache: false });
         if (!r || r.statusCode !== 200) return null;
-        return JSON.parse(await new Response(r.stream).text());
+        const ev = JSON.parse(await new Response(r.stream).text());
+        ev._path = b.pathname;
+        return ev;
       } catch { return null; }
     }));
     events.push(...batch.filter(Boolean));
   }
   events.sort((a, b) => a.ts.localeCompare(b.ts));
+  return events;
+}
+
+async function readAll() {
+  const events = await readEvents();
 
   const byId = new Map();
   for (const e of events) {
     if (e.type === 'comment') {
-      byId.set(e.id, { ...e, status: 'abierto', replies: [] });
+      const { _path, ...rest } = e;
+      byId.set(e.id, { ...rest, status: 'abierto', replies: [] });
     } else if (byId.has(e.ref)) {
       const c = byId.get(e.ref);
       if (e.type === 'reply') c.replies.push({ name: e.name, text: e.text, ts: e.ts });
@@ -63,6 +71,30 @@ export default async function handler(req, res) {
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const ts = new Date().toISOString();
     const name = clip(b.name, 80).trim() || 'Anónimo';
+
+    // Acciones en bloque del panel de administración: resolver, reabrir o borrar.
+    if (b.type === 'bulk') {
+      if (!isAdmin(req)) return res.status(403).json({ error: 'Solo el equipo puede hacer esto' });
+      const refs = [...new Set((Array.isArray(b.refs) ? b.refs : []).map((r) => clip(r, 64)).filter(Boolean))].slice(0, 500);
+      if (!refs.length) return res.status(400).json({ error: 'No hay comentarios seleccionados' });
+      if (b.action === 'delete') {
+        const set = new Set(refs);
+        const paths = (await readEvents())
+          .filter((e) => (e.type === 'comment' && set.has(e.id)) || set.has(e.ref))
+          .map((e) => e._path);
+        for (let i = 0; i < paths.length; i += 100) await del(paths.slice(i, i + 100));
+        return res.status(200).json({ ok: true, deleted: refs.length });
+      }
+      if (!['abierto', 'resuelto'].includes(b.action)) return res.status(400).json({ error: 'Acción no válida' });
+      await Promise.all(refs.map((ref, i) => {
+        const t = new Date(Date.now() + i).toISOString();
+        const ev = { type: 'status', id: randomUUID(), ref, ts: t, name, status: b.action };
+        return put(`${PREFIX}${t.replace(/[:.]/g, '-')}-${ev.id}.json`, JSON.stringify(ev), {
+          access: 'private', addRandomSuffix: false, contentType: 'application/json',
+        });
+      }));
+      return res.status(200).json({ ok: true, updated: refs.length });
+    }
     let ev;
     if (b.type === 'comment') {
       const text = clip(b.text, 5000).trim();
