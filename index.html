@@ -1113,6 +1113,14 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
 .od { position: relative; }
 @container view (max-width: 900px) { .org-detail { position: relative; } }
 .od-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; z-index: 1; }
+@media (max-width: 760px) {
+  #orgDetail.od-full { position: fixed; inset: 0; z-index: 75; margin: 0; border-radius: 0; box-shadow: none; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 160px); max-width: none; width: auto; flex: none; animation: odIn .22s ease; }
+  #orgDetail.od-full .od-close { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; width: 44px; height: 44px; background: var(--blanco); }
+  #orgDetail.od-full .od-title { padding-right: 56px; }
+  html.od-lock, html.od-lock body { overflow: hidden; }
+}
+@keyframes odIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #orgDetail.od-full { animation: none; } }
 #orgDetail .od-crumbs { padding-right: 48px; }
 .tipo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .tipo-pick .chips { flex-wrap: nowrap; }
@@ -2710,7 +2718,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
         O.sel = b.getAttribute("data-org-sel"); var nn = ORG_INDEX[O.sel]; pathOf(nn).forEach(function (p) { if (p !== nn) p.expanded = true; });
         orgRerender(); var f = document.querySelector('[data-node="' + O.sel + '"] .on-main') || document.querySelector('.org-tree [data-org-sel="' + O.sel + '"]'); if (f) f.focus({ preventScroll: true, focusVisible: e.detail === 0 });
         if (b.classList.contains("crumb") && vp) orgCenter(O.sel, true);
-        var det = document.getElementById("orgDetail"); if (det && det.getBoundingClientRect().top > innerHeight - 80) det.scrollIntoView({ block: "start", behavior: "smooth" });
+        var det = document.getElementById("orgDetail"); if (det && !orgMobile() && det.getBoundingClientRect().top > innerHeight - 80) det.scrollIntoView({ block: "start", behavior: "smooth" });
         return;
       }
       if ((b = e.target.closest("[data-org-zoom]"))) { var k = b.getAttribute("data-org-zoom"); if (k === "in") orgZoom(1.25, null, null, true); else if (k === "out") orgZoom(0.8, null, null, true); else if (k === "fit") orgFit(true); else orgCenter(O.sel, true); }
@@ -4411,6 +4419,40 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       STATE.org.sel = root.id; STATE.org.detailClosed = false; render();
       var b = document.querySelector("[data-org-collapse]"); if (b) b.focus();
     });
+  });
+
+  /* ---------- Móvil: el detalle de una unidad se abre a pantalla completa ---------- */
+  STATE.org.mobOpen = false;
+  function odLock(on) { document.documentElement.classList.toggle("od-lock", !!on); }
+  var _mapa3 = mapa;
+  mapa = function (r, sub) {
+    var h = _mapa3(r, sub);
+    if (!orgMobile()) { odLock(false); return h; }
+    if (sub) STATE.org.mobOpen = true;
+    h = h.replace(/<section class="card od"([^>]*?) hidden/, '<section class="card od"$1').replace('<section class="card od"', '<section role="dialog" aria-modal="true" class="card od od-full"' + (STATE.org.mobOpen ? "" : " hidden"));
+    odLock(STATE.org.mobOpen);
+    return h;
+  };
+  WIRES.push(function (v, rt) {
+    if (rt[0] !== "mapa") { odLock(false); return; }
+    if (!orgMobile()) return;
+    var det = document.getElementById("orgDetail"); if (!det) return;
+    var close = function (focusNode) {
+      STATE.org.mobOpen = false; det.hidden = true; odLock(false);
+      if (focusNode) { var f = document.querySelector('.org-tree [data-org-sel="' + STATE.org.sel + '"]'); if (f) { f.scrollIntoView({ block: "center" }); f.focus({ preventScroll: true }); } }
+    };
+    on(v, "click", function (e) {
+      if (!orgMobile()) return;
+      var inDet = e.target.closest("#orgDetail");
+      if (inDet && e.target.closest("[data-od-close]")) { e.stopImmediatePropagation(); close(true); return; }
+      if (inDet && e.target.closest("a[href]")) { STATE.org.mobOpen = false; odLock(false); return; }
+      if (inDet && e.target.closest("[data-org-exp]")) { setTimeout(function () { close(true); }, 0); return; }
+      if (!inDet && e.target.closest(".org-tree [data-org-sel]")) {
+        STATE.org.mobOpen = true; STATE.org.detailClosed = false;
+        setTimeout(function () { var d = document.getElementById("orgDetail"); if (!d) return; d.hidden = false; d.scrollTop = 0; odLock(true); var c = d.querySelector("[data-od-close]"); if (c) c.focus({ preventScroll: true }); }, 0);
+      }
+    }, { capture: true });
+    on(v, "keydown", function (e) { if (e.key === "Escape" && STATE.org.mobOpen && orgMobile()) { e.stopImmediatePropagation(); close(true); } }, { capture: true });
   });
 
   /* =====================================================================
