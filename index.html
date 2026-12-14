@@ -1117,7 +1117,6 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
   #orgDetail.od-full { position: fixed; inset: 0; z-index: 75; margin: 0; border-radius: 0; box-shadow: none; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 160px); max-width: none; width: auto; flex: none; animation: odIn .22s ease; }
   #orgDetail.od-full .od-close { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; width: 44px; height: 44px; background: var(--blanco); }
   #orgDetail.od-full .od-title { padding-right: 56px; }
-  html.od-lock, html.od-lock body { overflow: hidden; }
 }
 @keyframes odIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #orgDetail.od-full { animation: none; } }
@@ -2690,6 +2689,14 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
     if (O.s < 0.7) O.s = 0.85;
     O.tx = (r.width - dw) / 2 - (n.x + NW / 2) * O.s; O.ty = r.height / 2 - (n.y + 90) * O.s; orgApply(animate);
   }
+  /* Mantiene la fila pulsada en el mismo sitio de la pantalla al redibujar la lista (Safari no lo hace solo) */
+  function keepPos(sel, fn) {
+    var el = document.querySelector(sel), t = el ? el.getBoundingClientRect().top : null;
+    fn();
+    if (t == null) return;
+    var fix = function () { var e2 = document.querySelector(sel); if (!e2) return; var d = e2.getBoundingClientRect().top - t; if (Math.abs(d) > 1) window.scrollBy(0, d); };
+    fix(); requestAnimationFrame(fix); setTimeout(fix, 80);
+  }
   function orgRerender() {
     var w = document.getElementById("orgWorld");
     if (w) { var W = orgWorld(); w.innerHTML = W.html; w.style.width = W.w + "px"; w.style.height = W.h + "px"; }
@@ -2709,14 +2716,14 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       if ((b = e.target.closest("[data-org-exp]"))) {
         var n = ORG_INDEX[b.getAttribute("data-org-exp")]; n.expanded = !n.expanded; if (n.expanded) ensureKids(n);
         var fromDetail = !!b.closest("#orgDetail"); if (fromDetail) O.sel = n.id;
-        orgRerender(); var again = document.querySelector('[data-node="' + n.id + '"] .on-exp') || document.querySelector('.org-tree [data-org-exp="' + n.id + '"]'); if (again && !fromDetail) again.focus({ preventScroll: true, focusVisible: e.detail === 0 });
+        if (!vp && !fromDetail) keepPos('.org-tree [data-org-exp="' + n.id + '"]', orgRerender); else orgRerender(); var again = document.querySelector('[data-node="' + n.id + '"] .on-exp') || document.querySelector('.org-tree [data-org-exp="' + n.id + '"]'); if (again && !fromDetail) again.focus({ preventScroll: true, focusVisible: e.detail === 0 });
         if (fromDetail && vp) orgCenter(n.id, true);
         return;
       }
       if ((b = e.target.closest("[data-org-sel]"))) {
         if (O.dragged) return;
         O.sel = b.getAttribute("data-org-sel"); var nn = ORG_INDEX[O.sel]; pathOf(nn).forEach(function (p) { if (p !== nn) p.expanded = true; });
-        orgRerender(); var f = document.querySelector('[data-node="' + O.sel + '"] .on-main') || document.querySelector('.org-tree [data-org-sel="' + O.sel + '"]'); if (f) f.focus({ preventScroll: true, focusVisible: e.detail === 0 });
+        if (!vp && b.closest(".org-tree")) keepPos('.org-tree [data-org-sel="' + O.sel + '"]', orgRerender); else orgRerender(); var f = document.querySelector('[data-node="' + O.sel + '"] .on-main') || document.querySelector('.org-tree [data-org-sel="' + O.sel + '"]'); if (f) f.focus({ preventScroll: true, focusVisible: e.detail === 0 });
         if (b.classList.contains("crumb") && vp) orgCenter(O.sel, true);
         var det = document.getElementById("orgDetail"); if (det && !orgMobile() && det.getBoundingClientRect().top > innerHeight - 80) det.scrollIntoView({ block: "start", behavior: "smooth" });
         return;
@@ -4423,7 +4430,12 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
 
   /* ---------- Móvil: el detalle de una unidad se abre a pantalla completa ---------- */
   STATE.org.mobOpen = false;
-  function odLock(on) { document.documentElement.classList.toggle("od-lock", !!on); }
+  var odSaved = null;
+  function odLock(on) {
+    var bs = document.body.style;
+    if (on && odSaved == null) { odSaved = window.scrollY; bs.position = "fixed"; bs.top = -odSaved + "px"; bs.left = "0"; bs.right = "0"; bs.width = "100%"; }
+    else if (!on && odSaved != null) { var y = odSaved; odSaved = null; bs.position = bs.top = bs.left = bs.right = bs.width = ""; window.scrollTo(0, y); }
+  }
   var _mapa3 = mapa;
   mapa = function (r, sub) {
     var h = _mapa3(r, sub);
@@ -4439,7 +4451,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
     var det = document.getElementById("orgDetail"); if (!det) return;
     var close = function (focusNode) {
       STATE.org.mobOpen = false; det.hidden = true; odLock(false);
-      if (focusNode) { var f = document.querySelector('.org-tree [data-org-sel="' + STATE.org.sel + '"]'); if (f) { f.scrollIntoView({ block: "center" }); f.focus({ preventScroll: true }); } }
+      if (focusNode) { var f = document.querySelector('.org-tree [data-org-sel="' + STATE.org.sel + '"]'); if (f) { f.scrollIntoView({ block: "nearest" }); f.focus({ preventScroll: true }); } }
     };
     on(v, "click", function (e) {
       if (!orgMobile()) return;
