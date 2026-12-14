@@ -1120,6 +1120,41 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
 }
 @keyframes odIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #orgDetail.od-full { animation: none; } }
+/* Organigrama en móvil: navegación por niveles */
+.omx-card { display: flex; flex-direction: column; gap: 10px; }
+.omx-hint { margin: 0; font-size: 14px; }
+.omx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.omx { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px; border: 1px solid var(--linea); border-radius: 16px; background: var(--blanco); font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 64px; }
+.omx:active { background: var(--g50); }
+.omx.big { border-color: var(--granate); box-shadow: inset 0 0 0 1px var(--granate); }
+.omx-t .omx-lv { flex: none; width: auto; min-width: 0; align-self: flex-start; margin-bottom: 4px; }
+.omx-lv.lv0 { background: #6e1f2e; color: #fff; } .omx-lv.lv1 { background: #8b3346; color: #fff; } .omx-lv.lv2 { background: #ecd0d6; color: #5c1a28; } .omx-lv.lv3, .omx-lv.lv4, .omx-lv.lv5 { background: #f3e1e5; color: #5c1a28; }
+.omx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.omx-t b { font-size: 16px; line-height: 21px; }
+.omx-t small { color: var(--tinta-suave); font-size: 13px; }
+.omx-ppl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; }
+.omx-av { display: inline-flex; } .omx-av svg { margin-right: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--blanco); } .omx-av svg:last-child { margin-right: 0; }
+.omx-n { font-size: 12px; color: var(--tinta-suave); }
+.omx-go { flex: none; color: var(--granate); display: inline-flex; }
+.orgm { position: fixed; inset: 0; z-index: 75; background: var(--papel); display: flex; flex-direction: column; animation: odIn .22s ease; }
+.orgm[hidden] { display: none; }
+.orgm-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 8px) 8px 8px; background: var(--blanco); border-bottom: 1px solid var(--linea); }
+.orgm-back { flex: none; width: 44px; height: 44px; }
+.orgm-x { flex: none; width: 44px; height: 44px; }
+.orgm-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 13px; color: var(--tinta-suave); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px); mask-image: linear-gradient(90deg, transparent 0, #000 14px); padding-left: 6px; }
+.orgm-crumbs::-webkit-scrollbar { display: none; }
+.orgm-crumbs button { border: 0; background: none; font: inherit; color: var(--granate); text-decoration: underline; text-underline-offset: 3px; padding: 10px 4px; cursor: pointer; }
+.orgm-crumbs [aria-current] { font-weight: 600; color: var(--tinta); padding: 10px 4px; }
+.orgm-sep { color: var(--g200); }
+.orgm-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 16px 16px calc(env(safe-area-inset-bottom) + 150px); display: flex; flex-direction: column; gap: 12px; }
+.orgm-det { background: var(--blanco); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.orgm-det .od-title { outline: none; }
+.orgm-kh { margin: 8px 2px 0; }
+.orgm-body.in-fwd { animation: omFwd .22s ease; } .orgm-body.in-back { animation: omBack .22s ease; }
+@keyframes omFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes omBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .orgm, .orgm-body.in-fwd, .orgm-body.in-back { animation: none; } }
+
 #orgDetail .od-crumbs { padding-right: 48px; }
 .tipo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .tipo-pick .chips { flex-wrap: nowrap; }
@@ -4465,6 +4500,88 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       }
     }, { capture: true });
     on(v, "keydown", function (e) { if (e.key === "Escape" && STATE.org.mobOpen && orgMobile()) { e.stopImmediatePropagation(); close(true); } }, { capture: true });
+  });
+
+  /* ---------- Móvil: el organigrama se recorre nivel a nivel, cada nivel a pantalla completa ---------- */
+  ICO.back = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+  function omPeople(n) {
+    var O = STATE.org, shown = O.div === "cap" ? (n.capac || []) : O.div ? n.people.filter(function (p) { return p.div === O.div; }) : n.people;
+    var vac = shown.filter(function (p) { return p.vacant; }).length;
+    return '<span class="omx-av" aria-hidden="true">' + shown.map(function (p) { return avatarSvg(p.name, p.div || "Mujeres jóvenes", 26, p.vacant); }).join("") + "</span>" +
+      (vac ? '<span class="tag warn">' + vac + (vac === 1 ? " vacante" : " vacantes") + "</span>" : "");
+  }
+  function omRow(k, big) {
+    return '<li><button type="button" class="omx' + (big ? " big" : "") + '" data-om-go="' + k.id + '">' +
+      '<span class="omx-t"><span class="otl-lv omx-lv lv' + k.lvl + '">' + LV_SHORT[k.lvl] + "</span><b>" + esc(k.name) + "</b><small>" + metaText(k) + "</small>" +
+      '<span class="omx-ppl">' + omPeople(k) + "" + "</span></span>" +
+      '<span class="omx-go" aria-hidden="true">' + ICO.chev + "</span></button></li>";
+  }
+  function omBody(n) {
+    var kids = kidCount(n) ? ensureKids(n).filter(inScope) : [];
+    var det = _orgDetail2(n).replace(/<button class="btn sm" type="button" data-org-exp="[^"]*">[\s\S]*?<\/button>/, "").replace('id="odT"', 'id="odT" tabindex="-1"');
+    return '<div class="od orgm-det">' + det + "</div>" +
+      (kids.length ? '<h3 class="od-h orgm-kh">' + LEVEL_PL[n.lvl + 1].charAt(0).toUpperCase() + LEVEL_PL[n.lvl + 1].slice(1) + ' <span class="muted">· ' + kids.length + '</span></h3><ul class="omx-list">' + kids.map(function (k) { return omRow(k); }).join("") + "</ul>" : "");
+  }
+  function omBar(n) {
+    var path = pathOf(n).filter(inScope), up = path.length > 1 ? path[path.length - 2] : null;
+    var crumbs = path.map(function (p, i) { return i === path.length - 1 ? '<span aria-current="location">' + esc(p.name) + "</span>" : '<button type="button" data-om-go="' + p.id + '">' + esc(p.name) + "</button>"; }).join('<span class="orgm-sep" aria-hidden="true">›</span>');
+    return (up ? '<button type="button" class="iconbtn orgm-back" data-om-go="' + up.id + '" data-om-dir="back" aria-label="Volver a ' + esc(up.name) + '">' + ICO.back + "</button>" : '<span class="orgm-back" aria-hidden="true"></span>') +
+      '<nav class="orgm-crumbs" aria-label="Dónde estás">' + crumbs + "</nav>" +
+      '<button type="button" class="iconbtn orgm-x" data-om-close aria-label="Cerrar el organigrama">' + ICO.close + "</button>";
+  }
+  function omModal() {
+    var O = STATE.org, n = ORG_INDEX[O.sel] || orgRoot();
+    return '<div class="orgm" id="orgM" role="dialog" aria-modal="true" aria-labelledby="odT"' + (O.mobOpen ? "" : " hidden") + '><div class="orgm-bar" id="omBar">' + omBar(n) + '</div><div class="orgm-body" id="omBody">' + omBody(n) + "</div></div>";
+  }
+  var _mapa4 = mapa;
+  mapa = function (r, sub) {
+    var h = _mapa4(r, sub);
+    if (!orgMobile()) return h;
+    var cut = h.indexOf('<div class="row" style="align-items:flex-start">');
+    if (cut < 0) return h;
+    var root = orgRoot(), kids = kidCount(root) ? ensureKids(root).filter(inScope) : [];
+    h = h.slice(0, cut) +
+      '<section class="card omx-card"><p class="muted omx-hint">Toca una unidad para ver sus responsables y entrar en las que dependen de ella.</p>' +
+      '<ul class="omx-list">' + omRow(root, true) + "</ul>" +
+      (kids.length ? '<h3 class="od-h">' + LEVEL_PL[root.lvl + 1].charAt(0).toUpperCase() + LEVEL_PL[root.lvl + 1].slice(1) + ' <span class="muted">· ' + kids.length + '</span></h3><ul class="omx-list">' + kids.map(function (k) { return omRow(k); }).join("") + "</ul>" : "") +
+      "</section>" + omModal();
+    odLock(STATE.org.mobOpen);
+    return h;
+  };
+  WIRES.push(function (v, rt) {
+    if (rt[0] !== "mapa" || !orgMobile()) return;
+    var O = STATE.org, opener = null;
+    var m = document.getElementById("orgM"); if (!m) return;
+    var paint = function (dir) {
+      var n = ORG_INDEX[O.sel];
+      document.getElementById("omBar").innerHTML = omBar(n);
+      var b = document.getElementById("omBody"); b.innerHTML = omBody(n); b.scrollTop = 0;
+      b.classList.remove("in-fwd", "in-back"); void b.offsetWidth; if (dir) b.classList.add(dir === "back" ? "in-back" : "in-fwd");
+      var cr = m.querySelector(".orgm-crumbs"); cr.scrollLeft = cr.scrollWidth;
+      var t = document.getElementById("odT"); if (t) t.focus({ preventScroll: true });
+    };
+    var open = function (id, from, dir) {
+      opener = from || opener; O.sel = id; O.mobOpen = true; O.detailClosed = false;
+      if (m.hidden) { m.hidden = false; odLock(true); }
+      paint(from ? "" : dir || "fwd");
+    };
+    var close = function () {
+      O.mobOpen = false; m.hidden = true; odLock(false);
+      var f = opener && document.body.contains(opener) ? opener : v.querySelector(".omx-card [data-om-go]"); if (f) f.focus({ preventScroll: true });
+    };
+    on(v, "click", function (e) {
+      var b = e.target.closest("[data-om-go]");
+      if (b) {
+        var id = b.getAttribute("data-om-go"), inM = !!b.closest("#orgM"), cur = ORG_INDEX[O.sel];
+        var up = inM && cur && pathOf(cur).indexOf(ORG_INDEX[id]) >= 0;
+        open(id, inM ? null : b, up ? "back" : "fwd"); return;
+      }
+      if (e.target.closest("[data-om-close]")) { close(); return; }
+      if (e.target.closest("#orgM a[href]")) { O.mobOpen = false; odLock(false); }
+    });
+    on(v, "keydown", function (e) { if (e.key === "Escape" && O.mobOpen && !document.querySelector("dialog[open]")) { e.preventDefault(); close(); } });
+    on(v, "change", function (e) { if (e.target.name === "orgdiv") render(); });
+    if (O.mobOpen) { var cr = m.querySelector(".orgm-crumbs"); cr.scrollLeft = cr.scrollWidth; var t = document.getElementById("odT"); if (t) t.focus({ preventScroll: true }); }
   });
 
   /* =====================================================================
