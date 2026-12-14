@@ -149,7 +149,7 @@
     '.empty .btn{margin-top:10px}' +
     '.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1d6b35;color:#fff;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:all .25s;pointer-events:none}' +
     '.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}' +
-    '@media (max-width:760px){.bar{left:12px;bottom:86px}.hint,.drawer{left:12px;bottom:146px}.see .lbl{display:none}.banner{top:8px;font-size:13px}.banner span{white-space:normal}.add{padding:11px 16px;font-size:14px}}' +
+    '@media (max-width:760px){.bar{left:12px;bottom:86px}.hint,.drawer{left:12px;bottom:146px}.see .lbl{display:none}.banner{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;transform:none;max-width:none;flex-wrap:wrap;justify-content:center;border-radius:18px;padding:12px;gap:10px;font-size:15px}.banner span{flex:1 1 100%;text-align:center;font-weight:600}.banner button{flex:1 1 0;padding:10px 12px;font-size:14px}.add{padding:11px 16px;font-size:14px}}' +
     '@media (pointer:coarse){.kb{display:none}input,textarea{font-size:16px}}' +
     '@media (max-width:760px){.pop{left:0!important;right:0;top:auto!important;bottom:0;width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:72vh;box-shadow:0 -10px 40px rgba(0,0,0,.3);padding-bottom:env(safe-area-inset-bottom)}' +
     '.drawer{left:0;right:0;bottom:0;width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:80vh;padding-bottom:env(safe-area-inset-bottom)}' +
