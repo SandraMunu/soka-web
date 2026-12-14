@@ -1150,6 +1150,12 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
 .orgm-det { background: var(--blanco); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .orgm-det .od-title { outline: none; }
 .orgm-kh { margin: 8px 2px 0; }
+.orgm-loc { background: var(--blanco); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.orgm-loc .omx-lv { align-self: flex-start; width: auto; min-width: 0; }
+.orgm-loc .od-title { outline: none; margin: 2px 0 0; }
+.orgm-detbtn { margin-top: 10px; background: var(--g50); border-color: transparent; }
+.orgm-detbtn .omx-ppl small { color: var(--tinta-suave); font-size: 13px; }
+.orgm-last { margin: 4px 2px; font-size: 14px; }
 .orgm-body.in-fwd { animation: omFwd .22s ease; } .orgm-body.in-back { animation: omBack .22s ease; }
 @keyframes omFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes omBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
@@ -4516,17 +4522,29 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       '<span class="omx-ppl">' + omPeople(k) + "" + "</span></span>" +
       '<span class="omx-go" aria-hidden="true">' + ICO.chev + "</span></button></li>";
   }
-  function omBody(n) {
+  STATE.org.mobDet = false;
+  function omKids(n) {
     var kids = kidCount(n) ? ensureKids(n).filter(inScope) : [];
-    var det = _orgDetail2(n).replace(/<button class="btn sm" type="button" data-org-exp="[^"]*">[\s\S]*?<\/button>/, "").replace('id="odT"', 'id="odT" tabindex="-1"');
-    return '<div class="od orgm-det">' + det + "</div>" +
-      (kids.length ? '<h3 class="od-h orgm-kh">' + LEVEL_PL[n.lvl + 1].charAt(0).toUpperCase() + LEVEL_PL[n.lvl + 1].slice(1) + ' <span class="muted">· ' + kids.length + '</span></h3><ul class="omx-list">' + kids.map(function (k) { return omRow(k); }).join("") + "</ul>" : "");
+    return kids.length ? '<h3 class="od-h orgm-kh">' + LEVEL_PL[n.lvl + 1].charAt(0).toUpperCase() + LEVEL_PL[n.lvl + 1].slice(1) + ' <span class="muted">· ' + kids.length + '</span></h3><ul class="omx-list">' + kids.map(function (k) { return omRow(k); }).join("") + "</ul>" : "";
+  }
+  function omBody(n) {
+    if (STATE.org.mobDet) {
+      var det = _orgDetail2(n).replace(/<button class="btn sm" type="button" data-org-exp="[^"]*">[\s\S]*?<\/button>/, "").replace('id="odT"', 'id="odT" tabindex="-1"');
+      return '<div class="od orgm-det">' + det + "</div>";
+    }
+    /* Primero la localización: dónde estás y qué cuelga de aquí. El detalle, a un toque */
+    var ppl = n.people.length, vac = n.people.filter(function (p) { return p.vacant; }).length;
+    return '<div class="orgm-loc"><span class="otl-lv omx-lv lv' + n.lvl + '">' + LEVEL_NAMES[n.lvl] + '</span><h2 class="od-title" id="odT" tabindex="-1">' + esc(n.name) + '</h2><span class="muted">' + metaText(n) + "</span>" +
+      '<button type="button" class="omx orgm-detbtn" data-om-det><span class="omx-t"><b>Ver detalle y responsables</b><span class="omx-ppl">' + omPeople(n) + '<small>' + (ppl - vac) + (ppl - vac === 1 ? " responsable" : " responsables") + "</small></span></span>" +
+      '<span class="omx-go" aria-hidden="true">' + ICO.chev + "</span></button></div>" +
+      (omKids(n) || '<p class="muted orgm-last">' + esc(n.name) + " es el último nivel del organigrama.</p>");
   }
   function omBar(n) {
-    var path = pathOf(n).filter(inScope), up = path.length > 1 ? path[path.length - 2] : null;
-    var crumbs = path.map(function (p, i) { return i === path.length - 1 ? '<span aria-current="location">' + esc(p.name) + "</span>" : '<button type="button" data-om-go="' + p.id + '">' + esc(p.name) + "</button>"; }).join('<span class="orgm-sep" aria-hidden="true">›</span>');
-    return (up ? '<button type="button" class="iconbtn orgm-back" data-om-go="' + up.id + '" data-om-dir="back" aria-label="Volver a ' + esc(up.name) + '">' + ICO.back + "</button>" : '<span class="orgm-back" aria-hidden="true"></span>') +
-      '<nav class="orgm-crumbs" aria-label="Dónde estás">' + crumbs + "</nav>" +
+    var det = STATE.org.mobDet, path = pathOf(n).filter(inScope), up = det ? n : path.length > 1 ? path[path.length - 2] : null;
+    var crumbs = path.map(function (p, i) { return i === path.length - 1 && !det ? '<span aria-current="location">' + esc(p.name) + "</span>" : '<button type="button" data-om-go="' + p.id + '">' + esc(p.name) + "</button>"; });
+    if (det) crumbs.push('<span aria-current="location">Detalle</span>');
+    return (up ? '<button type="button" class="iconbtn orgm-back" data-om-go="' + up.id + '" aria-label="Volver a ' + esc(up.name) + '">' + ICO.back + "</button>" : '<span class="orgm-back" aria-hidden="true"></span>') +
+      '<nav class="orgm-crumbs" aria-label="Dónde estás">' + crumbs.join('<span class="orgm-sep" aria-hidden="true">›</span>') + "</nav>" +
       '<button type="button" class="iconbtn orgm-x" data-om-close aria-label="Cerrar el organigrama">' + ICO.close + "</button>";
   }
   function omModal() {
@@ -4566,16 +4584,17 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       paint(from ? "" : dir || "fwd");
     };
     var close = function () {
-      O.mobOpen = false; m.hidden = true; odLock(false);
+      O.mobOpen = false; O.mobDet = false; m.hidden = true; odLock(false);
       var f = opener && document.body.contains(opener) ? opener : v.querySelector(".omx-card [data-om-go]"); if (f) f.focus({ preventScroll: true });
     };
     on(v, "click", function (e) {
       var b = e.target.closest("[data-om-go]");
       if (b) {
         var id = b.getAttribute("data-om-go"), inM = !!b.closest("#orgM"), cur = ORG_INDEX[O.sel];
-        var up = inM && cur && pathOf(cur).indexOf(ORG_INDEX[id]) >= 0;
-        open(id, inM ? null : b, up ? "back" : "fwd"); return;
+        var up = inM && cur && (O.mobDet || pathOf(cur).indexOf(ORG_INDEX[id]) >= 0);
+        O.mobDet = false; open(id, inM ? null : b, up ? "back" : "fwd"); return;
       }
+      if (e.target.closest("[data-om-det]")) { O.mobDet = true; paint("fwd"); return; }
       if (e.target.closest("[data-om-close]")) { close(); return; }
       if (e.target.closest("#orgM a[href]")) { O.mobOpen = false; odLock(false); }
     });
