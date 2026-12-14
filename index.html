@@ -194,6 +194,15 @@ body.agent-open .agentbtn { background: var(--oro-grad); color: var(--tinta); bo
 
 /* Perfil */
 .profhead { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
+.avatar { overflow: hidden; }
+.avatar img, .bigavatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.avedit { position: relative; padding: 0; cursor: pointer; font: inherit; }
+.avcam { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%; background: var(--granate); color: #fff; display: flex; align-items: center; justify-content: center; border: 3px solid var(--blanco); transition: transform .15s; }
+.avedit:hover .avcam, .avedit:focus-visible .avcam { transform: scale(1.1); }
+.phedit { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.phtxt { flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.phpick { cursor: pointer; }
+.pherr { color: #b42318; font-size: 13px; }
 .bigavatar { width: 96px; height: 96px; border-radius: 50%; background: var(--oro); color: var(--tinta); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 34px; font-weight: 500; border: 4px solid var(--blanco); box-shadow: 0 0 0 2px var(--granate); }
 .profhead h1 { font-size: 44px; line-height: 48px; letter-spacing: -0.02em; }
 .secnum { display: flex; align-items: baseline; gap: 10px; }
@@ -1830,7 +1839,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       if (k === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     var me = document.getElementById("me");
-    me.innerHTML = '<span class="avatar" aria-hidden="true">' + r.ini + '</span><span class="who"><b>' + r.short + "</b><span>" + r.role + " · <em>" + r.scope + "</em></span></span>";
+    me.innerHTML = '<span class="avatar" aria-hidden="true">' + avatarInner(r) + '</span><span class="who"><b>' + r.short + "</b><span>" + r.role + " · <em>" + r.scope + "</em></span></span>";
     me.setAttribute("aria-label", "Mi perfil: " + r.short + ", " + r.role);
     if (h === "perfil" || h === "admin") me.setAttribute("aria-current", "page"); else me.removeAttribute("aria-current");
     if (!r.agent) closeAgent();
@@ -2185,7 +2194,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
       if (k === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     var me = document.getElementById("me");
-    me.innerHTML = '<span class="avatar" aria-hidden="true">' + r.ini + '</span><span class="who"><b>' + r.short + "</b><span>" + r.role + " · <em>" + r.scope + "</em></span></span>";
+    me.innerHTML = '<span class="avatar" aria-hidden="true">' + avatarInner(r) + '</span><span class="who"><b>' + r.short + "</b><span>" + r.role + " · <em>" + r.scope + "</em></span></span>";
     me.setAttribute("aria-label", "Mi perfil: " + r.short + ", " + r.role);
     if (h === "perfil" || h === "admin") me.setAttribute("aria-current", "page"); else me.removeAttribute("aria-current");
     if (!r.agent) closeAgent();
@@ -3188,6 +3197,47 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
   };
   function maskPhone(p) { var d = p.replace(/\D/g, ""); return "+" + d.slice(0, 2) + " " + d.slice(2, 3) + "•• ••• " + d.slice(-3); }
   function maskMail(e) { var a = e.split("@"); return a[0].slice(0, 2) + "•••@" + a[1]; }
+  /* ---------- Foto de perfil (se guarda en este navegador: prototipo) ---------- */
+  ICO.cam = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  var PHOTO_KEY = "sgi-photo-";
+  function myPhoto() { try { return localStorage.getItem(PHOTO_KEY + roleKey) || ""; } catch (e) { return ""; } }
+  function avatarInner(r) { var p = myPhoto(); return p ? '<img src="' + p + '" alt="">' : r.ini; }
+  function photoDialog() {
+    var r = ROLES[roleKey], cur = myPhoto(), next = cur;
+    var prev = function () { return next ? '<img src="' + next + '" alt="Vista previa de tu foto">' : "<span>" + r.ini + "</span>"; };
+    openDialog({ title: "Foto de perfil",
+      body: '<div class="phedit"><div class="bigavatar" id="phPrev">' + prev() + '</div><div class="phtxt"><p class="dlg-p" style="margin:0">Se verá en tu perfil y arriba a la derecha. Mejor una foto de cara y con buena luz: se recorta en cuadrado.</p>' +
+        '<label class="btn ghost sm phpick">' + ICO.cam + 'Elegir foto<input type="file" id="phFile" accept="image/*" hidden></label>' +
+        '<button type="button" class="linkbtn" id="phDel"' + (cur ? "" : " hidden") + '>Quitar foto</button><span class="pherr" id="phErr" role="alert"></span></div></div>',
+      foot: '<button class="btn ghost" type="button" data-dlg-close>Cancelar</button><button class="btn" type="button" id="phOk">' + ICO.check + "Guardar</button>",
+      wire: function (d) {
+        var pv = d.querySelector("#phPrev"), del = d.querySelector("#phDel"), er = d.querySelector("#phErr");
+        d.querySelector("#phFile").addEventListener("change", function () {
+          var f = this.files && this.files[0]; er.textContent = ""; if (!f) return;
+          if (!/^image\//.test(f.type)) { er.textContent = "Elige una imagen (JPG o PNG)."; return; }
+          if (f.size > 15e6) { er.textContent = "La imagen pesa demasiado (máximo 15 MB)."; return; }
+          var fr = new FileReader();
+          fr.onload = function () {
+            var im = new Image();
+            im.onload = function () {
+              var sz = Math.min(im.width, im.height), c = document.createElement("canvas"); c.width = c.height = 320;
+              c.getContext("2d").drawImage(im, (im.width - sz) / 2, (im.height - sz) / 2, sz, sz, 0, 0, 320, 320);
+              next = c.toDataURL("image/jpeg", 0.85); pv.innerHTML = prev(); del.hidden = false;
+            };
+            im.onerror = function () { er.textContent = "No se ha podido leer esa imagen. Prueba con otra."; };
+            im.src = fr.result;
+          };
+          fr.readAsDataURL(f);
+        });
+        del.addEventListener("click", function () { next = ""; pv.innerHTML = prev(); del.hidden = true; });
+        d.querySelector("#phOk").addEventListener("click", function () {
+          try { if (next) localStorage.setItem(PHOTO_KEY + roleKey, next); else localStorage.removeItem(PHOTO_KEY + roleKey); }
+          catch (e) { er.textContent = "No se ha podido guardar la foto en este navegador."; return; }
+          if (next !== cur) ACTIVITY.unshift([nowAt(), r.short, next ? "Cambió su foto de perfil" : "Quitó su foto de perfil"]);
+          DLG.ret = null; closeDialog(); render(); toast(next === cur ? "Sin cambios" : next ? "Foto actualizada" : "Foto quitada");
+        });
+      } });
+  }
   perfil = function (r) {
     var me = ME[roleKey];
     var perms = PERM_LIST.map(function (p) {
@@ -3196,7 +3246,7 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
     }).join("");
     var row = function (k, label, val, editable) { return '<div class="kv"><dt>' + label + "</dt><dd><span>" + esc(val) + "</span>" + (editable ? '<button type="button" class="btn ghost sm" data-change="' + k + '" aria-label="Cambiar ' + label.toLowerCase() + '">' + ICO.edit + "Cambiar</button>" : "") + "</dd></div>"; };
     return '' +
-      '<div class="profhead"><span class="bigavatar" aria-hidden="true">' + r.ini + '</span><div style="flex:1 1 300px"><div class="eyebrow">Mi perfil</div><h1>' + r.name + '</h1><div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><span class="pill solid">' + r.role + '</span><span class="pill">Ámbito: ' + r.scope + "</span></div></div></div>" +
+      '<div class="profhead"><button type="button" class="bigavatar avedit" data-change="photo" aria-label="Cambiar foto de perfil" title="Cambiar foto">' + avatarInner(r) + '<span class="avcam" aria-hidden="true">' + ICO.cam + '</span></button><div style="flex:1 1 300px"><div class="eyebrow">Mi perfil</div><h1>' + r.name + '</h1><div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><span class="pill solid">' + r.role + '</span><span class="pill">Ámbito: ' + r.scope + "</span></div></div></div>" +
       '<div class="row">' +
         '<section class="card" style="flex:1 1 340px"><div class="secnum"><span>01</span><h2>Mis datos</h2></div><dl class="kvs">' +
           row("email", "Email de acceso", me.email, true) + row("movil", "Móvil", me.movil, true) + row("dir", "Dirección", me.dir, true) +
@@ -3292,7 +3342,8 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
     on(v, "click", function (e) {
       var b = e.target.closest("[data-change]"); if (!b) return;
       var k = b.getAttribute("data-change");
-      if (k === "pass") changePassword();
+      if (k === "photo") photoDialog();
+      else if (k === "pass") changePassword();
       else if (k === "sessions") openDialog({ title: "Cerrar otras sesiones", body: '<ul class="od-list"><li class="od-p"><div><b>Chrome · Mac</b><small>Madrid · activa ahora (esta)</small></div></li><li class="od-p"><div><b>Safari · iPhone</b><small>Madrid · hace 2 días</small></div></li><li class="od-p"><div><b>Firefox · Windows</b><small>Toledo · hace 3 semanas</small></div></li></ul>', foot: '<button class="btn ghost" type="button" data-dlg-close>Cancelar</button><button class="btn" type="button" id="sOk">Cerrar las otras 2</button>', wire: function (d) { d.querySelector("#sOk").addEventListener("click", function () { closeDialog(); toast("Sesiones cerradas en los otros dispositivos"); }); } });
       else startChange(k);
     });
