@@ -2613,16 +2613,20 @@ span.lval small { font-size: 12px; color: var(--tinta-suave); }
     var O = STATE.org, opts = [["", "Todos"]].concat(DIVS.map(function (d, i) { return [d, d]; })).concat([["cap", "Capacitación"]]);
     return '<div class="chips org-chips" role="radiogroup" aria-label="Destacar responsables">' + opts.map(function (o) { return '<label class="chip"><input type="radio" name="orgdiv" value="' + o[0] + '"' + (O.div === o[0] ? " checked" : "") + '><span>' + (o[0] && o[0] !== "cap" ? '<i class="dot" style="background:' + DTONE[o[0]] + '"></i>' : "") + o[1] + "</span></label>"; }).join("") + "</div>";
   }
+  /* En el móvil el lienzo no es usable: se muestra siempre la lista */
+  function orgMobile() { return window.innerWidth <= 760; }
+  var orgWasMobile = orgMobile();
+  window.addEventListener("resize", function () { var m = orgMobile(); if (m !== orgWasMobile) { orgWasMobile = m; if (route()[0] === "mapa") { STATE.org.init = false; render(); } } });
   mapa = function (r, sub) {
-    var O = STATE.org;
+    var O = STATE.org, mob = orgMobile();
     if (sub && ORG_INDEX[sub] && inScope(ORG_INDEX[sub])) { O.sel = sub; pathOf(ORG_INDEX[sub]).forEach(function (p) { if (p !== ORG_INDEX[sub]) p.expanded = true; }); O.focusSel = true; }
     if (!ORG_INDEX[O.sel] || !inScope(ORG_INDEX[O.sel])) O.sel = orgRoot().id;
     var isA = roleKey === "admin";
     var actions = (isA ? '<button class="btn" type="button" data-toast="Edición de la estructura (próxima iteración)">' + ICO.edit + "Editar estructura</button>" : "");
-    var head = pageHead(r.scope, "Organigrama", "Las unidades desde tu nivel hacia abajo y sus responsables. Arrastra para moverte, usa la rueda o los botones para acercarte.", actions, [["Excel", "Excel del organigrama con responsables preparado"], ["CSV", "CSV del organigrama preparado"]]);
+    var head = pageHead(r.scope, "Organigrama", mob ? "Las unidades desde tu nivel hacia abajo y sus responsables." : "Las unidades desde tu nivel hacia abajo y sus responsables. Arrastra para moverte, usa la rueda o los botones para acercarte.", actions, [["Excel", "Excel del organigrama con responsables preparado"], ["CSV", "CSV del organigrama preparado"]]);
     var toggle = '<div class="seg" role="group" aria-label="Forma de ver el organigrama"><button type="button" data-org-view="canvas" aria-pressed="' + (O.view === "canvas") + '">' + ICO.canvas + 'Lienzo</button><button type="button" data-org-view="list" aria-pressed="' + (O.view === "list") + '">' + ICO.list + "Lista</button></div>";
-    var bar = '<div class="org-bar">' + divChips() + toggle + "</div>";
-    if (O.view === "list") return head + bar + '<div class="row" style="align-items:flex-start"><section class="card otl-card" style="flex:3 1 520px"><div class="otl-head"><span class="muted">Pulsa una unidad para ver sus responsables</span><button type="button" class="btn ghost sm" data-org-collapse>Plegar todo</button></div><ul class="org-tree otl-root" aria-label="Organigrama">' + orgListHtml(orgRoot()) + '</ul></section><section class="card od" style="flex:2 1 320px" aria-labelledby="odT" id="orgDetail">' + orgDetail(ORG_INDEX[O.sel]) + "</section></div>";
+    var bar = '<div class="org-bar">' + divChips() + (mob ? "" : toggle) + "</div>";
+    if (mob || O.view === "list") return head + bar + '<div class="row" style="align-items:flex-start"><section class="card otl-card" style="flex:3 1 520px"><div class="otl-head"><span class="muted">Pulsa una unidad para ver sus responsables</span><button type="button" class="btn ghost sm" data-org-collapse>Plegar todo</button></div><ul class="org-tree otl-root" aria-label="Organigrama">' + orgListHtml(orgRoot()) + '</ul></section><section class="card od" style="flex:2 1 320px" aria-labelledby="odT" id="orgDetail">' + orgDetail(ORG_INDEX[O.sel]) + "</section></div>";
     var W = orgWorld();
     return head + bar +
       '<div class="orgwrap"><div class="org" id="org">' +
